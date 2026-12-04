@@ -7,9 +7,12 @@ import hashlib
 import urllib.parse
 
 
+# script to walk through whole directory and subdirectories to import all files to booru
+
+# Find the repository-root .env regardless of the shell's current directory.
 env_path = Path(__file__).resolve().parents[1] / ".env"
 load_dotenv(dotenv_path=env_path)
-
+# --- SETTINGS ---
 API_URL = os.getenv("SZURU_API_URL", "").rstrip("/")
 USERNAME = os.getenv("SZURU_USER")
 TOKEN = os.getenv("SZURU_TOKEN")
@@ -17,10 +20,12 @@ ROOT_DIR = os.getenv("ROOT_DIR")
 
 ALLOWED_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webm", ".mp4", ".webp", ".pdf")
 
+#Cache Session Data
+# --- SESSION & CACHES ---
 session = requests.Session()
 verified_tags = set()
 
-
+# --- API HELPERS ---
 def ensure_tag(tag, category):
     """Create a missing tag or update an existing tag's category."""
     cache_key = (tag, category)
@@ -28,6 +33,7 @@ def ensure_tag(tag, category):
         return
 
     safe_tag = urllib.parse.quote(tag, safe="")
+    # Szurubooru uses /tag/<name> for individual tags and /tags for creation.
     url = f"{API_URL}/tag/{safe_tag}"
     response = session.get(url)
 
@@ -81,6 +87,7 @@ def scan_files(root_dir):
                     for tag in relative_path.split(os.sep)
                 ]
 
+            # --- Extract artist tags ---
             artist_tags = []
             if " - " in filename:
                 name = filename.split(" - ")[0].strip().lower().replace(" ", "_")
@@ -119,6 +126,7 @@ def process_file(filepath, info):
     print(f"\nProcessing: {filename}")
     print(f"Tags to apply: {final_tags}")
 
+    # Cache only successful work so a later event can retry failed requests.
     try:
         file_sha1 = get_file_sha1(filepath)
 
@@ -131,6 +139,8 @@ def process_file(filepath, info):
                 return
 
             content_token = response.json()["token"]
+
+            # 2. Try creating post
             post_data = {
                 "contentToken": content_token,
                 "safety": "safe",
@@ -142,6 +152,9 @@ def process_file(filepath, info):
             if response.status_code in (200, 201):
                 post_id = response.json().get("id")
                 print(f"  [+] Created new post #{post_id} successfully!")
+            
+            # 3. Handle Duplicate Post Conflict
+            # This is the duplicate-upload error name returned by Szurubooru.
             elif "PostAlreadyUploadedError" in response.text:
                 print("  [*] Post already exists on Szurubooru. Merging tags...")
                 search_url = f"{API_URL}/posts?query=content-checksum:{file_sha1}"
@@ -190,6 +203,7 @@ def process_file(filepath, info):
         print(f"[!] Error processing {filepath}: {error}")
 
 
+# --- MAIN WATCH LOOP ---
 def main():
     required_settings = {
         "SZURU_API_URL": API_URL,
@@ -211,6 +225,7 @@ def main():
         raise SystemExit(f"ROOT_DIR is not an existing directory: {root_path}")
     root_dir = str(root_path.resolve())
 
+    #required 
     auth_str = f"{USERNAME}:{TOKEN}"
     auth_b64 = base64.b64encode(auth_str.encode()).decode()
     session.headers.update(
