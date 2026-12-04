@@ -6,8 +6,9 @@ services:
       - sql
     environment:
       POSTGRES_HOST: sql
-      POSTGRES_USER: szuru
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER in .env}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: szuru
     volumes:
       - "D:/szuru_master/data:/data"
       - "D:/szuru/config.yaml:/opt/app/config.yaml"
@@ -23,14 +24,15 @@ services:
     volumes:
       - "D:/szuru_master/data:/data:ro"
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
 
   sql:
     image: postgres:11-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: szuru
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER in .env}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: szuru
     volumes:
       - "D:/szuru_master/db:/var/lib/postgresql/data"
 
