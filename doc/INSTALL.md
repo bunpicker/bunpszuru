@@ -110,6 +110,26 @@ with `--no-cache`.*
 
 ### Additional Features
 
+1. **Optional host-run auto-import watcher**
+
+    The watcher in `scripts/auto_watcher.py` runs on the host machine, not in
+    the server container. Set `SZURU_API_URL`, `SZURU_USER`, `SZURU_TOKEN`,
+    and `ROOT_DIR` in the repository's root `.env` file. The API URL must be
+    reachable from the host, and `ROOT_DIR` must be a folder on that host.
+    Create the `artist` tag category in Szurubooru before using artist tags,
+    and use an API account with the required tag and post permissions.
+
+    On Windows, install the watcher's separate dependencies and start it after
+    the Docker services are available:
+
+    ```powershell
+    py -m pip install -r scripts/requirements.txt
+    py scripts/auto_watcher.py
+    ```
+
+    The watcher remains in the foreground and is not started automatically by
+    `docker compose up`.
+
 1. **CLI-level administrative tools**
 
     You can use the included `szuru-admin` script to perform various
